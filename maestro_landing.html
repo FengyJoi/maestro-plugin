@@ -1,0 +1,997 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>MAESTRO — Cinematic Timeline Engine for RPG Maker MZ</title>
+<meta name="description" content="Frame-precise cinematic timeline engine for RPG Maker MZ. Orchestrate characters, camera, BGM, filters and weather in perfect sync.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@400;700;900&family=Inter:wght@300;400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+:root {
+  --bg:       #080810;
+  --bg2:      #0e0e1a;
+  --card:     rgba(255,255,255,0.04);
+  --card-h:   rgba(255,255,255,0.08);
+  --gold:     #e8b84b;
+  --gold2:    #f5d07a;
+  --gold-dim: rgba(232,184,75,0.12);
+  --red:      #e05c5c;
+  --text:     #f0e6d3;
+  --dim:      rgba(240,230,211,0.55);
+  --border:   rgba(255,255,255,0.07);
+  --border-g: rgba(232,184,75,0.25);
+}
+
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+html { scroll-behavior: smooth; }
+
+body {
+  background: var(--bg);
+  color: var(--text);
+  font-family: 'Inter', sans-serif;
+  overflow-x: hidden;
+  line-height: 1.6;
+}
+
+/* ─── FILM STRIP ─── */
+.film-strip {
+  width: 100%;
+  overflow: hidden;
+  background: #000;
+  padding: 8px 0;
+  border-bottom: 1px solid var(--border);
+  position: relative;
+  z-index: 10;
+}
+.film-track {
+  display: flex;
+  gap: 12px;
+  animation: filmScroll 18s linear infinite;
+  width: max-content;
+}
+.film-frame {
+  width: 52px; height: 38px;
+  border: 2px solid #222;
+  border-radius: 3px;
+  background: #111;
+  flex-shrink: 0;
+  position: relative;
+  overflow: hidden;
+}
+.film-frame::before, .film-frame::after {
+  content: '';
+  position: absolute;
+  width: 6px; height: 6px;
+  border-radius: 1px;
+  background: #333;
+}
+.film-frame::before { top: 4px; left: 50%; transform: translateX(-50%); }
+.film-frame::after  { bottom: 4px; left: 50%; transform: translateX(-50%); }
+.film-frame .inner {
+  position: absolute;
+  inset: 8px 4px;
+  background: linear-gradient(135deg, #1a1020 0%, #0d1525 50%, #201010 100%);
+  opacity: 0.8;
+}
+@keyframes filmScroll {
+  0%   { transform: translateX(0); }
+  100% { transform: translateX(-50%); }
+}
+
+/* ─── NAV ─── */
+nav {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 20px 48px;
+  border-bottom: 1px solid var(--border);
+  position: sticky; top: 0; z-index: 100;
+  background: rgba(8,8,16,0.85);
+  backdrop-filter: blur(12px);
+}
+.nav-logo {
+  font-family: 'Cinzel', serif;
+  font-weight: 900;
+  font-size: 1.1rem;
+  letter-spacing: 0.3em;
+  color: var(--gold);
+  text-decoration: none;
+}
+.nav-links { display: flex; gap: 24px; align-items: center; }
+.nav-links a {
+  color: var(--dim);
+  text-decoration: none;
+  font-size: 0.85rem;
+  letter-spacing: 0.05em;
+  transition: color 0.2s;
+}
+.nav-links a:hover { color: var(--text); }
+.btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 22px;
+  border-radius: 6px;
+  font-size: 0.85rem;
+  font-weight: 600;
+  letter-spacing: 0.05em;
+  text-decoration: none;
+  transition: all 0.2s;
+  cursor: pointer;
+  border: none;
+  font-family: 'Inter', sans-serif;
+}
+.btn-gold {
+  background: var(--gold);
+  color: #080810;
+}
+.btn-gold:hover { background: var(--gold2); transform: translateY(-2px); box-shadow: 0 8px 24px rgba(232,184,75,0.3); }
+.btn-outline {
+  background: transparent;
+  color: var(--text);
+  border: 1px solid var(--border-g);
+}
+.btn-outline:hover { border-color: var(--gold); color: var(--gold); transform: translateY(-2px); }
+
+/* ─── HERO ─── */
+.hero {
+  position: relative;
+  min-height: 90vh;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  padding: 80px 24px;
+  overflow: hidden;
+}
+#particles-canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%; height: 100%;
+  pointer-events: none;
+}
+.hero-eyebrow {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 0.75rem;
+  letter-spacing: 0.25em;
+  color: var(--gold);
+  text-transform: uppercase;
+  margin-bottom: 20px;
+  opacity: 0;
+  animation: fadeUp 0.8s ease 0.2s forwards;
+}
+.hero h1 {
+  font-family: 'Cinzel', serif;
+  font-weight: 900;
+  font-size: clamp(3rem, 10vw, 7rem);
+  line-height: 0.95;
+  letter-spacing: 0.08em;
+  margin-bottom: 28px;
+  opacity: 0;
+  animation: fadeUp 0.8s ease 0.4s forwards;
+  background: linear-gradient(135deg, #fff 0%, var(--gold) 50%, var(--gold2) 100%);
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  background-clip: text;
+  filter: drop-shadow(0 0 40px rgba(232,184,75,0.3));
+}
+.hero-sub {
+  font-size: clamp(1rem, 2.5vw, 1.25rem);
+  color: var(--dim);
+  max-width: 540px;
+  margin-bottom: 48px;
+  opacity: 0;
+  animation: fadeUp 0.8s ease 0.6s forwards;
+}
+.hero-ctas {
+  display: flex;
+  gap: 14px;
+  flex-wrap: wrap;
+  justify-content: center;
+  opacity: 0;
+  animation: fadeUp 0.8s ease 0.8s forwards;
+}
+.hero-scroll {
+  position: absolute;
+  bottom: 32px;
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  opacity: 0;
+  animation: fadeIn 1s ease 1.5s forwards;
+}
+.hero-scroll span { font-size: 0.7rem; letter-spacing: 0.15em; color: var(--dim); }
+.scroll-dot {
+  width: 6px; height: 6px;
+  border-radius: 50%;
+  background: var(--gold);
+  animation: scrollBounce 1.5s ease-in-out infinite;
+}
+@keyframes scrollBounce {
+  0%,100% { transform: translateY(0); opacity: 1; }
+  50%      { transform: translateY(8px); opacity: 0.4; }
+}
+@keyframes fadeUp {
+  from { opacity: 0; transform: translateY(20px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+@keyframes fadeIn {
+  from { opacity: 0; }
+  to   { opacity: 1; }
+}
+
+/* ─── STATS BAR ─── */
+.stats-bar {
+  display: flex;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 0;
+  border-top: 1px solid var(--border);
+  border-bottom: 1px solid var(--border);
+  background: var(--bg2);
+}
+.stat-item {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 28px 48px;
+  border-right: 1px solid var(--border);
+  gap: 4px;
+}
+.stat-item:last-child { border-right: none; }
+.stat-num {
+  font-family: 'Cinzel', serif;
+  font-size: 2rem;
+  font-weight: 700;
+  color: var(--gold);
+  line-height: 1;
+}
+.stat-label {
+  font-size: 0.75rem;
+  letter-spacing: 0.12em;
+  color: var(--dim);
+  text-transform: uppercase;
+}
+
+/* ─── SECTIONS ─── */
+section { padding: 100px 24px; }
+.container { max-width: 1100px; margin: 0 auto; }
+.section-label {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 0.7rem;
+  letter-spacing: 0.25em;
+  color: var(--gold);
+  text-transform: uppercase;
+  margin-bottom: 12px;
+  display: block;
+}
+.section-title {
+  font-family: 'Cinzel', serif;
+  font-size: clamp(1.6rem, 4vw, 2.4rem);
+  font-weight: 700;
+  margin-bottom: 16px;
+  line-height: 1.2;
+}
+.section-desc {
+  color: var(--dim);
+  font-size: 1rem;
+  max-width: 560px;
+  margin-bottom: 60px;
+}
+
+/* ─── FEATURES ─── */
+.features-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+  gap: 20px;
+}
+.feature-card {
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 32px;
+  transition: all 0.3s;
+  position: relative;
+  overflow: hidden;
+}
+.feature-card::before {
+  content: '';
+  position: absolute;
+  top: 0; left: 0; right: 0;
+  height: 2px;
+  background: linear-gradient(90deg, transparent, var(--gold), transparent);
+  opacity: 0;
+  transition: opacity 0.3s;
+}
+.feature-card:hover {
+  background: var(--card-h);
+  border-color: var(--border-g);
+  transform: translateY(-4px);
+  box-shadow: 0 20px 40px rgba(0,0,0,0.4);
+}
+.feature-card:hover::before { opacity: 1; }
+.feature-icon {
+  font-size: 1.8rem;
+  margin-bottom: 16px;
+  display: block;
+}
+.feature-card h3 {
+  font-family: 'Cinzel', serif;
+  font-size: 1rem;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  margin-bottom: 10px;
+  color: var(--text);
+}
+.feature-card p {
+  font-size: 0.88rem;
+  color: var(--dim);
+  line-height: 1.65;
+}
+
+/* ─── TIMELINE VIZ ─── */
+.tl-section { background: var(--bg2); }
+.tl-visual {
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  overflow: hidden;
+  margin-top: 48px;
+  background: rgba(0,0,0,0.4);
+}
+.tl-header {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 14px 20px;
+  border-bottom: 1px solid var(--border);
+  background: rgba(255,255,255,0.03);
+}
+.tl-dot { width: 10px; height: 10px; border-radius: 50%; }
+.tl-dot.r { background: #e05c5c; }
+.tl-dot.y { background: #e8b84b; }
+.tl-dot.g { background: #5ce07a; }
+.tl-title-bar {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 0.75rem;
+  color: var(--dim);
+  margin-left: 8px;
+}
+.tl-body { padding: 24px 20px; }
+.tl-row {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  margin-bottom: 14px;
+  opacity: 0;
+}
+.tl-row.visible { animation: rowIn 0.4s ease forwards; }
+@keyframes rowIn {
+  from { opacity:0; transform:translateX(-10px); }
+  to   { opacity:1; transform:translateX(0); }
+}
+.tl-ch-name {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 0.72rem;
+  color: var(--dim);
+  width: 120px;
+  flex-shrink: 0;
+  text-align: right;
+}
+.tl-track {
+  flex: 1;
+  height: 28px;
+  background: rgba(255,255,255,0.03);
+  border-radius: 4px;
+  position: relative;
+  border: 1px solid var(--border);
+}
+.tl-block {
+  position: absolute;
+  top: 3px; bottom: 3px;
+  border-radius: 3px;
+  display: flex;
+  align-items: center;
+  padding: 0 8px;
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 0.65rem;
+  white-space: nowrap;
+  overflow: hidden;
+  transform: scaleX(0);
+  transform-origin: left;
+}
+.tl-block.animate { animation: blockGrow 0.5s cubic-bezier(0.34, 1.56, 0.64, 1) forwards; }
+@keyframes blockGrow {
+  from { transform: scaleX(0); opacity: 0; }
+  to   { transform: scaleX(1); opacity: 1; }
+}
+.block-cam  { background: rgba(130,100,220,0.3); border: 1px solid rgba(130,100,220,0.5); color: #c9b8ff; }
+.block-char { background: rgba(90,180,120,0.25); border: 1px solid rgba(90,180,120,0.5); color: #9fdfb4; }
+.block-bgm  { background: rgba(232,184,75,0.2);  border: 1px solid rgba(232,184,75,0.4);  color: #f5d07a; }
+.block-fx   { background: rgba(220,80,80,0.2);   border: 1px solid rgba(220,80,80,0.4);   color: #f0a0a0; }
+.tl-playhead {
+  position: absolute;
+  top: -6px; bottom: -6px;
+  width: 2px;
+  background: var(--gold);
+  border-radius: 1px;
+  left: 0;
+  box-shadow: 0 0 8px var(--gold);
+}
+.tl-playhead::after {
+  content: '';
+  position: absolute;
+  top: -3px; left: 50%;
+  transform: translateX(-50%);
+  width: 8px; height: 8px;
+  background: var(--gold);
+  border-radius: 50%;
+}
+
+/* ─── CHANNELS ─── */
+.channels-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+  gap: 16px;
+}
+.ch-card {
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 24px 20px;
+  transition: all 0.25s;
+}
+.ch-card:hover {
+  border-color: var(--border-g);
+  background: var(--card-h);
+  transform: translateY(-3px);
+}
+.ch-icon { font-size: 1.5rem; margin-bottom: 12px; display: block; }
+.ch-name {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 0.85rem;
+  color: var(--gold);
+  margin-bottom: 10px;
+  font-weight: 500;
+}
+.ch-actions {
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.ch-actions li {
+  font-size: 0.75rem;
+  color: var(--dim);
+  padding: 2px 0;
+  border-bottom: 1px solid rgba(255,255,255,0.04);
+  font-family: 'JetBrains Mono', monospace;
+}
+.ch-actions li:last-child { border-bottom: none; }
+
+/* ─── CODE BLOCK ─── */
+.code-section { background: var(--bg2); }
+.code-wrap {
+  background: #0a0a14;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  overflow: hidden;
+  margin-top: 48px;
+  box-shadow: 0 24px 60px rgba(0,0,0,0.5);
+}
+.code-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 12px 20px;
+  background: rgba(255,255,255,0.03);
+  border-bottom: 1px solid var(--border);
+}
+.code-dots { display: flex; gap: 7px; }
+.code-dot { width: 11px; height: 11px; border-radius: 50%; }
+.code-dot.r { background: #e05c5c; } .code-dot.y { background: #e8b84b; } .code-dot.g { background: #5ce07a; }
+.code-filename {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 0.72rem;
+  color: var(--dim);
+}
+pre {
+  margin: 0;
+  padding: 28px;
+  overflow-x: auto;
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 0.82rem;
+  line-height: 1.75;
+  tab-size: 2;
+}
+.tk-kw    { color: #c792ea; }
+.tk-fn    { color: #82aaff; }
+.tk-str   { color: #c3e88d; }
+.tk-num   { color: #f78c6c; }
+.tk-cmt   { color: #546e7a; font-style: italic; }
+.tk-ch    { color: var(--gold); }
+.tk-prop  { color: #89ddff; }
+.tk-punct { color: #89ddff; }
+
+/* ─── BUY SECTION ─── */
+.buy-section {
+  text-align: center;
+  background: radial-gradient(ellipse 70% 60% at 50% 100%, rgba(232,184,75,0.06) 0%, transparent 70%);
+  border-top: 1px solid var(--border);
+}
+.buy-section .section-title { margin-bottom: 12px; }
+.buy-section .section-desc { margin: 0 auto 48px; }
+.itch-embed-wrap {
+  display: inline-block;
+  border-radius: 10px;
+  overflow: hidden;
+  box-shadow: 0 20px 60px rgba(0,0,0,0.6), 0 0 0 1px var(--border-g);
+  transition: transform 0.3s;
+}
+.itch-embed-wrap:hover { transform: scale(1.02); }
+
+/* ─── TERMS ─── */
+.terms-box {
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 32px;
+  max-width: 640px;
+  margin: 48px auto 0;
+  background: var(--card);
+}
+.terms-box h4 {
+  font-family: 'Cinzel', serif;
+  font-size: 0.85rem;
+  letter-spacing: 0.15em;
+  color: var(--gold);
+  margin-bottom: 16px;
+}
+.terms-list { list-style: none; display: flex; flex-direction: column; gap: 8px; }
+.terms-list li {
+  font-size: 0.83rem;
+  color: var(--dim);
+  padding-left: 20px;
+  position: relative;
+}
+.terms-list li::before {
+  content: attr(data-icon);
+  position: absolute;
+  left: 0;
+}
+
+/* ─── FOOTER ─── */
+footer {
+  padding: 40px 48px;
+  border-top: 1px solid var(--border);
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 16px;
+}
+.footer-logo {
+  font-family: 'Cinzel', serif;
+  font-weight: 900;
+  font-size: 1rem;
+  letter-spacing: 0.3em;
+  color: var(--gold);
+}
+.footer-copy { font-size: 0.78rem; color: var(--dim); }
+.footer-links { display: flex; gap: 20px; }
+.footer-links a {
+  font-size: 0.8rem;
+  color: var(--dim);
+  text-decoration: none;
+  transition: color 0.2s;
+}
+.footer-links a:hover { color: var(--gold); }
+
+/* ─── SCROLL REVEAL ─── */
+.reveal { opacity: 0; transform: translateY(24px); transition: opacity 0.6s ease, transform 0.6s ease; }
+.reveal.visible { opacity: 1; transform: translateY(0); }
+.reveal-delay-1 { transition-delay: 0.1s; }
+.reveal-delay-2 { transition-delay: 0.2s; }
+.reveal-delay-3 { transition-delay: 0.3s; }
+.reveal-delay-4 { transition-delay: 0.4s; }
+.reveal-delay-5 { transition-delay: 0.5s; }
+
+/* ─── RESPONSIVE ─── */
+@media (max-width: 768px) {
+  nav { padding: 16px 20px; }
+  .nav-links a:not(:last-child) { display: none; }
+  .stat-item { padding: 20px 24px; }
+  footer { flex-direction: column; text-align: center; }
+}
+</style>
+</head>
+<body>
+
+<!-- FILM STRIP -->
+<div class="film-strip">
+  <div class="film-track" id="filmTrack"></div>
+</div>
+
+<!-- NAV -->
+<nav>
+  <a href="#" class="nav-logo">MAESTRO</a>
+  <div class="nav-links">
+    <a href="#features">Features</a>
+    <a href="#channels">Channels</a>
+    <a href="#code">API</a>
+    <a href="#buy">Download</a>
+    <a href="https://discord.com/invite/hHxZdG6tZb" class="btn btn-outline" target="_blank">💬 Discord</a>
+  </div>
+</nav>
+
+<!-- HERO -->
+<section class="hero">
+  <canvas id="particles-canvas"></canvas>
+  <span class="hero-eyebrow">RPG Maker MZ Plugin by FengyJoi</span>
+  <h1>MAESTRO</h1>
+  <p class="hero-sub">Frame-precise cinematic timeline engine. Orchestrate characters, camera, music and effects in perfect sync — with one clean API.</p>
+  <div class="hero-ctas">
+    <a href="https://fengyjoi.itch.io/maestro-cinematic-timeline-rpgmaker-mz" class="btn btn-gold" target="_blank">
+      🎬 Get on itch.io
+    </a>
+    <a href="#features" class="btn btn-outline">Explore features ↓</a>
+  </div>
+  <div class="hero-scroll">
+    <div class="scroll-dot"></div>
+    <span>scroll</span>
+  </div>
+</section>
+
+<!-- STATS BAR -->
+<div class="stats-bar">
+  <div class="stat-item reveal">
+    <span class="stat-num" data-count="5">0</span>
+    <span class="stat-label">Channels</span>
+  </div>
+  <div class="stat-item reveal reveal-delay-1">
+    <span class="stat-num" data-count="60">0</span>
+    <span class="stat-label">FPS Precision</span>
+  </div>
+  <div class="stat-item reveal reveal-delay-2">
+    <span class="stat-num" data-count="10">0</span>
+    <span class="stat-label">Actions / Channel</span>
+  </div>
+  <div class="stat-item reveal reveal-delay-3">
+    <span class="stat-num">MZ</span>
+    <span class="stat-label">RPG Maker</span>
+  </div>
+</div>
+
+<!-- FEATURES -->
+<section id="features">
+  <div class="container">
+    <span class="section-label reveal">What it does</span>
+    <h2 class="section-title reveal">Built for cinematic precision</h2>
+    <p class="section-desc reveal">Everything you need to create professional cutscenes — zero dependencies, zero setup friction.</p>
+    <div class="features-grid">
+      <div class="feature-card reveal">
+        <span class="feature-icon">⏱</span>
+        <h3>Frame-precise timing</h3>
+        <p>Schedule any action at an exact frame. Use numbers, <code>"2s"</code>, or <code>"500ms"</code> — Maestro converts automatically at 60 fps.</p>
+      </div>
+      <div class="feature-card reveal reveal-delay-1">
+        <span class="feature-icon">🎞</span>
+        <h3>Fluent timeline builder</h3>
+        <p>Chain <code>.at()</code> calls in a readable, declarative style. Define once, play anywhere — from events or script calls.</p>
+      </div>
+      <div class="feature-card reveal reveal-delay-2">
+        <span class="feature-icon">🌊</span>
+        <h3>Built-in tween engine</h3>
+        <p>Smooth interpolation with <strong>linear</strong>, <strong>easeIn</strong>, <strong>easeOut</strong> and <strong>easeInOut</strong>. Applied to position, opacity, volume — anything numeric.</p>
+      </div>
+      <div class="feature-card reveal reveal-delay-3">
+        <span class="feature-icon">📷</span>
+        <h3>Camera control</h3>
+        <p>Lock, scroll, center, shake and zoom the viewport independently of the player. Smooth eased transitions out of the box.</p>
+      </div>
+      <div class="feature-card reveal reveal-delay-4">
+        <span class="feature-icon">⏸</span>
+        <h3>Interpreter wait support</h3>
+        <p>The event interpreter stalls until the timeline finishes — no manual wait frames. Play, pause, resume and stop from anywhere.</p>
+      </div>
+      <div class="feature-card reveal reveal-delay-5">
+        <span class="feature-icon">🔌</span>
+        <h3>Fully extensible</h3>
+        <p>Register custom channel handlers in one line. Integrate with any other plugin without conflicts.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- TIMELINE VISUAL -->
+<section class="tl-section">
+  <div class="container">
+    <span class="section-label reveal">How it works</span>
+    <h2 class="section-title reveal">A timeline, visualised</h2>
+    <p class="section-desc reveal">Each channel runs in parallel. Actions fire at their exact frame — tweens handle everything in between.</p>
+    <div class="tl-visual reveal" id="tlVisual">
+      <div class="tl-header">
+        <div class="tl-dot r"></div>
+        <div class="tl-dot y"></div>
+        <div class="tl-dot g"></div>
+        <span class="tl-title-bar">timeline: "intro_scene" — 5s / 300 frames</span>
+      </div>
+      <div class="tl-body" id="tlBody">
+        <!-- rows injected by JS -->
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- CHANNELS -->
+<section id="channels">
+  <div class="container">
+    <span class="section-label reveal">Built-in channels</span>
+    <h2 class="section-title reveal">Five channels, fully wired</h2>
+    <p class="section-desc reveal">Each channel maps to a domain. All actions are dispatched, queued and garbage-collected by the runtime automatically.</p>
+    <div class="channels-grid">
+      <div class="ch-card reveal">
+        <span class="ch-icon">🧍</span>
+        <div class="ch-name">character:N</div>
+        <ul class="ch-actions">
+          <li>moveTo</li><li>teleport</li><li>face</li>
+          <li>jump</li><li>opacity</li><li>visible</li>
+          <li>through</li><li>speed</li><li>animate</li><li>balloon</li>
+        </ul>
+      </div>
+      <div class="ch-card reveal reveal-delay-1">
+        <span class="ch-icon">📷</span>
+        <div class="ch-name">camera</div>
+        <ul class="ch-actions">
+          <li>lock</li><li>unlock</li><li>scroll</li>
+          <li>center</li><li>shake</li><li>zoom</li>
+        </ul>
+      </div>
+      <div class="ch-card reveal reveal-delay-2">
+        <span class="ch-icon">🎵</span>
+        <div class="ch-name">bgm</div>
+        <ul class="ch-actions">
+          <li>play</li><li>stop</li><li>fadeOut</li>
+          <li>fadeIn</li><li>volume</li>
+        </ul>
+      </div>
+      <div class="ch-card reveal reveal-delay-3">
+        <span class="ch-icon">🔊</span>
+        <div class="ch-name">se</div>
+        <ul class="ch-actions">
+          <li>play</li>
+        </ul>
+      </div>
+      <div class="ch-card reveal reveal-delay-4">
+        <span class="ch-icon">✨</span>
+        <div class="ch-name">filter</div>
+        <ul class="ch-actions">
+          <li>fadeOut</li><li>fadeIn</li><li>tint</li>
+          <li>flash</li><li>weather</li>
+        </ul>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- CODE -->
+<section id="code" class="code-section">
+  <div class="container">
+    <span class="section-label reveal">API example</span>
+    <h2 class="section-title reveal">Readable. Composable. Yours.</h2>
+    <p class="section-desc reveal">Define a timeline once. Play it from an event, a plugin command, or a script call — anywhere in your project.</p>
+    <div class="code-wrap reveal">
+      <div class="code-bar">
+        <div class="code-dots">
+          <div class="code-dot r"></div>
+          <div class="code-dot y"></div>
+          <div class="code-dot g"></div>
+        </div>
+        <span class="code-filename">CommonEvent_001.js</span>
+      </div>
+      <pre><span class="tk-cmt">// ─── Define once (e.g. in a pre-load Common Event) ───</span>
+<span class="tk-fn">Maestro</span><span class="tk-punct">.</span><span class="tk-fn">define</span><span class="tk-punct">(</span><span class="tk-str">"athena_arrives"</span><span class="tk-punct">,</span> <span class="tk-kw">tl</span> <span class="tk-punct">=></span> <span class="tk-punct">{</span>
+  <span class="tk-kw">tl</span>
+    <span class="tk-cmt">// Lock camera, sweep to target tile over 2s</span>
+    <span class="tk-punct">.</span><span class="tk-fn">at</span><span class="tk-punct">(</span><span class="tk-ch">"camera"</span><span class="tk-punct">,</span>        <span class="tk-num">0</span><span class="tk-punct">,</span>     <span class="tk-str">"lock"</span><span class="tk-punct">)</span>
+    <span class="tk-punct">.</span><span class="tk-fn">at</span><span class="tk-punct">(</span><span class="tk-ch">"camera"</span><span class="tk-punct">,</span>        <span class="tk-num">0</span><span class="tk-punct">,</span>     <span class="tk-str">"center"</span><span class="tk-punct">,</span> <span class="tk-punct">{</span> <span class="tk-prop">x</span><span class="tk-punct">:</span> <span class="tk-num">14</span><span class="tk-punct">,</span> <span class="tk-prop">y</span><span class="tk-punct">:</span> <span class="tk-num">7</span><span class="tk-punct">,</span> <span class="tk-prop">duration</span><span class="tk-punct">:</span> <span class="tk-str">"2s"</span><span class="tk-punct">,</span> <span class="tk-prop">ease</span><span class="tk-punct">:</span> <span class="tk-str">"easeInOut"</span> <span class="tk-punct">})</span>
+    <span class="tk-cmt">// Athena enters, fades in</span>
+    <span class="tk-punct">.</span><span class="tk-fn">at</span><span class="tk-punct">(</span><span class="tk-ch">"character:3"</span><span class="tk-punct">,</span>   <span class="tk-num">0</span><span class="tk-punct">,</span>     <span class="tk-str">"teleport"</span><span class="tk-punct">,</span> <span class="tk-punct">{</span> <span class="tk-prop">x</span><span class="tk-punct">:</span> <span class="tk-num">12</span><span class="tk-punct">,</span> <span class="tk-prop">y</span><span class="tk-punct">:</span> <span class="tk-num">7</span> <span class="tk-punct">})</span>
+    <span class="tk-punct">.</span><span class="tk-fn">at</span><span class="tk-punct">(</span><span class="tk-ch">"character:3"</span><span class="tk-punct">,</span>   <span class="tk-num">0</span><span class="tk-punct">,</span>     <span class="tk-str">"opacity"</span><span class="tk-punct">,</span>  <span class="tk-punct">{</span> <span class="tk-prop">value</span><span class="tk-punct">:</span> <span class="tk-num">0</span> <span class="tk-punct">})</span>
+    <span class="tk-punct">.</span><span class="tk-fn">at</span><span class="tk-punct">(</span><span class="tk-ch">"character:3"</span><span class="tk-punct">,</span>   <span class="tk-num">30</span><span class="tk-punct">,</span>    <span class="tk-str">"moveTo"</span><span class="tk-punct">,</span>   <span class="tk-punct">{</span> <span class="tk-prop">x</span><span class="tk-punct">:</span> <span class="tk-num">14</span><span class="tk-punct">,</span> <span class="tk-prop">y</span><span class="tk-punct">:</span> <span class="tk-num">7</span><span class="tk-punct">,</span> <span class="tk-prop">duration</span><span class="tk-punct">:</span> <span class="tk-str">"1.5s"</span> <span class="tk-punct">})</span>
+    <span class="tk-punct">.</span><span class="tk-fn">at</span><span class="tk-punct">(</span><span class="tk-ch">"character:3"</span><span class="tk-punct">,</span>   <span class="tk-num">30</span><span class="tk-punct">,</span>    <span class="tk-str">"opacity"</span><span class="tk-punct">,</span>  <span class="tk-punct">{</span> <span class="tk-prop">value</span><span class="tk-punct">:</span> <span class="tk-num">255</span><span class="tk-punct">,</span> <span class="tk-prop">duration</span><span class="tk-punct">:</span> <span class="tk-str">"1s"</span><span class="tk-punct">,</span> <span class="tk-prop">ease</span><span class="tk-punct">:</span> <span class="tk-str">"easeOut"</span> <span class="tk-punct">})</span>
+    <span class="tk-cmt">// Music swells</span>
+    <span class="tk-punct">.</span><span class="tk-fn">at</span><span class="tk-punct">(</span><span class="tk-ch">"bgm"</span><span class="tk-punct">,</span>           <span class="tk-num">0</span><span class="tk-punct">,</span>     <span class="tk-str">"play"</span><span class="tk-punct">,</span>     <span class="tk-punct">{</span> <span class="tk-prop">name</span><span class="tk-punct">:</span> <span class="tk-str">"Athena_Theme"</span><span class="tk-punct">,</span> <span class="tk-prop">volume</span><span class="tk-punct">:</span> <span class="tk-num">0</span> <span class="tk-punct">})</span>
+    <span class="tk-punct">.</span><span class="tk-fn">at</span><span class="tk-punct">(</span><span class="tk-ch">"bgm"</span><span class="tk-punct">,</span>           <span class="tk-num">30</span><span class="tk-punct">,</span>    <span class="tk-str">"volume"</span><span class="tk-punct">,</span>   <span class="tk-punct">{</span> <span class="tk-prop">value</span><span class="tk-punct">:</span> <span class="tk-num">80</span><span class="tk-punct">,</span> <span class="tk-prop">duration</span><span class="tk-punct">:</span> <span class="tk-str">"2s"</span> <span class="tk-punct">})</span>
+    <span class="tk-cmt">// Dramatic flash, then fade to scene</span>
+    <span class="tk-punct">.</span><span class="tk-fn">at</span><span class="tk-punct">(</span><span class="tk-ch">"filter"</span><span class="tk-punct">,</span>        <span class="tk-str">"3s"</span><span class="tk-punct">,</span>   <span class="tk-str">"flash"</span><span class="tk-punct">,</span>    <span class="tk-punct">{</span> <span class="tk-prop">color</span><span class="tk-punct">:</span> <span class="tk-punct">[</span><span class="tk-num">255</span><span class="tk-punct">,</span><span class="tk-num">230</span><span class="tk-punct">,</span><span class="tk-num">150</span><span class="tk-punct">,</span><span class="tk-num">200</span><span class="tk-punct">],</span> <span class="tk-prop">duration</span><span class="tk-punct">:</span> <span class="tk-num">20</span> <span class="tk-punct">})</span>
+    <span class="tk-punct">.</span><span class="tk-fn">at</span><span class="tk-punct">(</span><span class="tk-ch">"camera"</span><span class="tk-punct">,</span>        <span class="tk-str">"4s"</span><span class="tk-punct">,</span>   <span class="tk-str">"unlock"</span><span class="tk-punct">)</span>
+    <span class="tk-punct">.</span><span class="tk-fn">duration</span><span class="tk-punct">(</span><span class="tk-str">"4.5s"</span><span class="tk-punct">);</span>
+<span class="tk-punct">});</span>
+
+<span class="tk-cmt">// ─── Play — event interpreter waits until done ───</span>
+<span class="tk-fn">Maestro</span><span class="tk-punct">.</span><span class="tk-fn">play</span><span class="tk-punct">(</span><span class="tk-str">"athena_arrives"</span><span class="tk-punct">);</span></pre>
+    </div>
+  </div>
+</section>
+
+<!-- BUY -->
+<section id="buy" class="buy-section">
+  <div class="container" style="display:flex;flex-direction:column;align-items:center;">
+    <span class="section-label reveal">Get Maestro</span>
+    <h2 class="section-title reveal">Ready to direct your story?</h2>
+    <p class="section-desc reveal">Free to use in commercial and non-commercial projects. Credit required.</p>
+    <div class="itch-embed-wrap reveal">
+      <iframe frameborder="0" src="https://itch.io/embed/4729477?linkback=true&bg_color=0a0a12&fg_color=f0e6d3&link_color=e8b84b" width="552" height="167">
+        <a href="https://fengyjoi.itch.io/maestro-cinematic-timeline-rpgmaker-mz">MAESTRO — Cinematic Timeline Engine for RPG Maker MZ by FengyJoi</a>
+      </iframe>
+    </div>
+    <div class="terms-box reveal">
+      <h4>TERMS OF USE</h4>
+      <ul class="terms-list">
+        <li data-icon="✔">Free for commercial and non-commercial RPG Maker MZ projects.</li>
+        <li data-icon="✔">Credit required — include <strong>"FengyJoi"</strong> in your credits or plugin list.</li>
+        <li data-icon="✗">Redistribution or resale of this plugin is NOT permitted.</li>
+        <li data-icon="✗">Do not remove or modify the author notice inside the plugin file.</li>
+      </ul>
+    </div>
+  </div>
+</section>
+
+<!-- FOOTER -->
+<footer>
+  <span class="footer-logo">MAESTRO</span>
+  <span class="footer-copy">© 2025 FengyJoi. All rights reserved.</span>
+  <div class="footer-links">
+    <a href="https://fengyjoi.itch.io/maestro-cinematic-timeline-rpgmaker-mz" target="_blank">itch.io</a>
+    <a href="https://discord.com/invite/hHxZdG6tZb" target="_blank">Discord</a>
+  </div>
+</footer>
+
+<script>
+/* ── Film strip builder ── */
+const track = document.getElementById('filmTrack');
+const colors = ['#1a0a20','#0a1520','#201010','#101a10','#181018'];
+for (let i = 0; i < 60; i++) {
+  const f = document.createElement('div');
+  f.className = 'film-frame';
+  const inner = document.createElement('div');
+  inner.className = 'inner';
+  inner.style.background = `linear-gradient(135deg, ${colors[i%colors.length]}, #080810)`;
+  f.appendChild(inner);
+  track.appendChild(f);
+}
+
+/* ── Particles ── */
+const canvas = document.getElementById('particles-canvas');
+const ctx = canvas.getContext('2d');
+let W, H, pts;
+
+function resize() {
+  W = canvas.width  = canvas.offsetWidth;
+  H = canvas.height = canvas.offsetHeight;
+}
+resize();
+window.addEventListener('resize', () => { resize(); initPts(); });
+
+function initPts() {
+  pts = Array.from({ length: 70 }, () => ({
+    x: Math.random() * W,
+    y: Math.random() * H,
+    r: Math.random() * 1.5 + 0.3,
+    vx: (Math.random() - 0.5) * 0.3,
+    vy: (Math.random() - 0.5) * 0.3,
+    a: Math.random() * 0.5 + 0.1,
+    gold: Math.random() > 0.65
+  }));
+}
+initPts();
+
+function drawPts() {
+  ctx.clearRect(0, 0, W, H);
+  for (const p of pts) {
+    ctx.beginPath();
+    ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
+    ctx.fillStyle = p.gold ? `rgba(232,184,75,${p.a})` : `rgba(240,230,211,${p.a * 0.4})`;
+    ctx.fill();
+    p.x += p.vx; p.y += p.vy;
+    if (p.x < 0) p.x = W;
+    if (p.x > W) p.x = 0;
+    if (p.y < 0) p.y = H;
+    if (p.y > H) p.y = 0;
+  }
+  requestAnimationFrame(drawPts);
+}
+drawPts();
+
+/* ── Scroll reveal ── */
+const revealEls = document.querySelectorAll('.reveal');
+const revealObs = new IntersectionObserver(entries => {
+  entries.forEach(e => { if (e.isIntersecting) { e.target.classList.add('visible'); revealObs.unobserve(e.target); } });
+}, { threshold: 0.12 });
+revealEls.forEach(el => revealObs.observe(el));
+
+/* ── Counter animation ── */
+const counters = document.querySelectorAll('[data-count]');
+const cntObs = new IntersectionObserver(entries => {
+  entries.forEach(e => {
+    if (!e.isIntersecting) return;
+    const el = e.target, target = +el.dataset.count;
+    let start = 0;
+    const step = () => {
+      start += Math.ceil(target / 30);
+      if (start >= target) { el.textContent = target; return; }
+      el.textContent = start;
+      requestAnimationFrame(step);
+    };
+    step();
+    cntObs.unobserve(el);
+  });
+}, { threshold: 0.5 });
+counters.forEach(c => cntObs.observe(c));
+
+/* ── Timeline visualization ── */
+const tlRows = [
+  { name: 'camera',       cls: 'block-cam',  blocks: [{l:'2%',w:'44%',label:'lock → center (easeInOut, 2s)'},{l:'88%',w:'10%',label:'unlock'}] },
+  { name: 'character:3',  cls: 'block-char', blocks: [{l:'6%',w:'34%',label:'moveTo + opacity in (1.5s)'},{l:'64%',w:'20%',label:'face → balloon'}] },
+  { name: 'bgm',          cls: 'block-bgm',  blocks: [{l:'2%',w:'70%',label:'play → volume tween → fadeOut'}] },
+  { name: 'filter',       cls: 'block-fx',   blocks: [{l:'60%',w:'8%',label:'flash'},{l:'80%',w:'18%',label:'fadeOut'}] },
+];
+
+const body = document.getElementById('tlBody');
+let playheadEl;
+
+tlRows.forEach(row => {
+  const div = document.createElement('div');
+  div.className = 'tl-row';
+  div.innerHTML = `<span class="tl-ch-name">${row.name}</span><div class="tl-track">${row.blocks.map(b => `<div class="tl-block ${row.cls}" style="left:${b.l};width:${b.w}">${b.label}</div>`).join('')}</div>`;
+  body.appendChild(div);
+});
+
+// Add playhead to last track
+const lastTrack = body.querySelector('.tl-row:last-child .tl-track');
+if (lastTrack) {
+  playheadEl = document.createElement('div');
+  playheadEl.className = 'tl-playhead';
+  lastTrack.appendChild(playheadEl);
+}
+
+// Animate when visible
+const tlObs = new IntersectionObserver(entries => {
+  entries.forEach(e => {
+    if (!e.isIntersecting) return;
+    const rows = body.querySelectorAll('.tl-row');
+    rows.forEach((r, i) => {
+      setTimeout(() => {
+        r.classList.add('visible');
+        r.querySelectorAll('.tl-block').forEach((b, j) => {
+          setTimeout(() => b.classList.add('animate'), j * 120);
+        });
+      }, i * 180);
+    });
+    // Animate playhead across all tracks
+    const allTracks = body.querySelectorAll('.tl-track');
+    allTracks.forEach(t => {
+      const ph = document.createElement('div');
+      ph.className = 'tl-playhead';
+      t.appendChild(ph);
+      let pos = 0;
+      const run = () => {
+        pos += 0.25;
+        if (pos > 100) { pos = 0; }
+        ph.style.left = pos + '%';
+        requestAnimationFrame(run);
+      };
+      setTimeout(run, 800);
+    });
+    tlObs.unobserve(e.target);
+  });
+}, { threshold: 0.3 });
+tlObs.observe(document.getElementById('tlVisual'));
+</script>
+</body>
+</html>
